@@ -1,69 +1,63 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+import { getBaseUrl } from "@/lib/apiBaseUrl";
+import { formatPriceCents } from "@/lib/format";
+import { startCheckoutAction } from "./actions";
 
-export default function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const { error } = await searchParams;
+  const baseUrl = await getBaseUrl();
+  const res = await fetch(`${baseUrl}/api/listings`, { cache: "no-store" });
+  const { listings } = await res.json();
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.tsx</code> file.
-          </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="container">
+      <h1>Gametime — checkout continuity prototype</h1>
+      <p className="subtitle">
+        Pick a listing to start a checkout session. You&apos;ll get a link you
+        can resume on a second &quot;device&quot; (a second browser tab, or the
+        mobile deep link shown on the checkout page).
+      </p>
+
+      {error && (
+        <div className="banner banner-error">
+          <p>{error}</p>
         </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      )}
+
+      <div className="listing-grid">
+        {listings.map((listing: {
+          id: string;
+          eventName: string;
+          venue: string;
+          priceCents: number;
+          currency: string;
+          quantityAvailable: number;
+        }) => (
+          <div className="card" key={listing.id}>
+            <h2>{listing.eventName}</h2>
+            <p className="venue">{listing.venue}</p>
+            <p className="price">{formatPriceCents(listing.priceCents, listing.currency)}</p>
+            <p className="availability">
+              {listing.quantityAvailable > 0
+                ? `${listing.quantityAvailable} available`
+                : "Sold out"}
+            </p>
+            <form action={startCheckoutAction}>
+              <input type="hidden" name="listingId" value={listing.id} />
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={listing.quantityAvailable === 0}
+              >
+                Start checkout
+              </button>
+            </form>
+          </div>
+        ))}
+      </div>
+    </main>
   );
 }
